@@ -1,0 +1,71 @@
+name: XFCE Live RDP Desktop
+
+on:
+  workflow_dispatch:
+
+jobs:
+  xfce-rdp-session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Connect Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Install XFCE, xrdp, Browsers & Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            xfce4 xfce4-terminal xterm xrdp dbus-x11 wmctrl xdotool scrot \
+            python3-xlib python3-gi gir1.2-atspi-2.0 at-spi2-core \
+            python3-pil python3-numpy firefox
+          wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /tmp/chrome.deb
+          rm -f /tmp/chrome.deb
+
+      - name: Configure Neotenet User & xrdp
+        run: |
+          sudo useradd -m -s /bin/bash Neotenet || true
+          echo "Neotenet:${{ secrets.RDP_PASSWORD }}" | sudo chpasswd
+          echo "Neotenet ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/neotenet >/dev/null
+
+          sudo mkdir -p /home/Neotenet/workspace/xfce-auto /home/Neotenet/.config/autostart
+          sudo cp -r . /home/Neotenet/workspace/xfce-auto/
+          printf "[Desktop Entry]\nHidden=true\n" | sudo tee /home/Neotenet/.config/autostart/xiccd.desktop >/dev/null
+          echo "xfce4-session" | sudo tee /home/Neotenet/.xsession >/dev/null
+          sudo chown -R Neotenet:Neotenet /home/Neotenet
+
+          cd /home/Neotenet/workspace/xfce-auto
+          sudo chmod +x *.sh *.py xfce-auto
+          sudo ln -sf /home/Neotenet/workspace/xfce-auto/xfce-auto /usr/local/bin/xfce-auto
+          sudo cp xrdp-startwm.sh /etc/xrdp/startwm.sh
+          sudo chmod +x /etc/xrdp/startwm.sh
+
+          sudo service dbus start
+          sudo service xrdp restart
+
+      - name: Show Connection Info & Wait for Session
+        run: |
+          echo "=========================================="
+          echo "Tailscale IP : $(tailscale ip -4)"
+          echo "Username     : Neotenet"
+          echo "=========================================="
+          echo "Run 'touch /tmp/done' inside XFCE terminal when finished."
+          while [ ! -f /tmp/done ]; do
+            sleep 10
+          done
+
+      - name: Upload Recorded Macros & Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xfce-recorded-macros
+          path: |
+            /home/Neotenet/workspace/xfce-auto/recordings/
+            /home/Neotenet/workspace/xfce-auto/*.png
+          if-no-files-found: ignore
