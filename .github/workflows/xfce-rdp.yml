@@ -21,33 +21,39 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-            xfce4 xfce4-terminal xterm xrdp dbus-x11 wmctrl xdotool scrot \
+            xfce4 xfce4-terminal xterm xrdp dbus-x11 wmctrl xdotool scrot unzip \
             python3-xlib python3-gi gir1.2-atspi-2.0 at-spi2-core \
             python3-pil python3-numpy firefox
           wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /tmp/chrome.deb
           rm -f /tmp/chrome.deb
 
-      - name: Configure Neotenet User & xrdp
-        env:
-          RDP_PASS: ${{ secrets.RDP_PASSWORD }}
+      - name: Configure milad User & xrdp
         run: |
-          PASS="${RDP_PASS:-Neotenet@2026}"
-          sudo useradd -m -s /bin/bash Neotenet || true
-          echo "Neotenet:${PASS}" | sudo chpasswd
-          echo "Neotenet ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/neotenet >/dev/null
+          sudo useradd -m -s /bin/bash milad || true
+          echo "milad:milad" | sudo chpasswd
+          echo "milad ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/milad >/dev/null
 
-          sudo mkdir -p /home/Neotenet/workspace/xfce-auto /home/Neotenet/.config/autostart
-          sudo cp -r . /home/Neotenet/workspace/xfce-auto/
-          printf "[Desktop Entry]\nHidden=true\n" | sudo tee /home/Neotenet/.config/autostart/xiccd.desktop >/dev/null
-          echo "xfce4-session" | sudo tee /home/Neotenet/.xsession >/dev/null
-          sudo chown -R Neotenet:Neotenet /home/Neotenet
+          sudo mkdir -p /home/milad/workspace/xfce-auto /home/milad/.config/autostart
+          sudo cp -r . /home/milad/workspace/xfce-auto/
+          if [ -f /home/milad/workspace/xfce-auto/xfce-auto-complete.zip ]; then
+            sudo unzip -qo /home/milad/workspace/xfce-auto/xfce-auto-complete.zip -d /home/milad/workspace/xfce-auto/
+          fi
 
-          cd /home/Neotenet/workspace/xfce-auto
-          sudo chmod +x *.sh *.py xfce-auto
-          sudo ln -sf /home/Neotenet/workspace/xfce-auto/xfce-auto /usr/local/bin/xfce-auto
-          sudo cp xrdp-startwm.sh /etc/xrdp/startwm.sh
-          sudo chmod +x /etc/xrdp/startwm.sh
+          printf "[Desktop Entry]\nHidden=true\n" | sudo tee /home/milad/.config/autostart/xiccd.desktop >/dev/null
+          echo "xfce4-session" | sudo tee /home/milad/.xsession >/dev/null
+          sudo chown -R milad:milad /home/milad
+          sudo ln -sfn /home/milad /home/Neotenet
+
+          cd /home/milad/workspace/xfce-auto
+          sudo find . -maxdepth 1 \( -name "*.sh" -o -name "*.py" -o -name "xfce-auto" \) -exec chmod +x {} +
+          if [ -f /home/milad/workspace/xfce-auto/xfce-auto ]; then
+            sudo ln -sf /home/milad/workspace/xfce-auto/xfce-auto /usr/local/bin/xfce-auto
+          fi
+          if [ -f /home/milad/workspace/xfce-auto/xrdp-startwm.sh ]; then
+            sudo cp xrdp-startwm.sh /etc/xrdp/startwm.sh
+            sudo chmod +x /etc/xrdp/startwm.sh
+          fi
 
           sudo service dbus start
           sudo service xrdp restart
@@ -56,7 +62,8 @@ jobs:
         run: |
           echo "=========================================="
           echo "Tailscale IP : $(tailscale ip -4)"
-          echo "Username     : Neotenet"
+          echo "Username     : milad"
+          echo "Password     : milad"
           echo "=========================================="
           echo "Run 'touch /tmp/done' inside XFCE terminal when finished."
           while [ ! -f /tmp/done ]; do
@@ -69,6 +76,6 @@ jobs:
         with:
           name: xfce-recorded-macros
           path: |
-            /home/Neotenet/workspace/xfce-auto/recordings/
-            /home/Neotenet/workspace/xfce-auto/*.png
+            /home/milad/workspace/xfce-auto/recordings/
+            /home/milad/workspace/xfce-auto/*.png
           if-no-files-found: ignore
