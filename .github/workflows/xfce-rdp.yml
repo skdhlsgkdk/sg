@@ -29,9 +29,12 @@ jobs:
           rm -f /tmp/chrome.deb
 
       - name: Configure Neotenet User & xrdp
+        env:
+          RDP_PASS: ${{ secrets.RDP_PASSWORD }}
         run: |
+          PASS="${RDP_PASS:-Neotenet@2026}"
           sudo useradd -m -s /bin/bash Neotenet || true
-          echo "Neotenet:${{ secrets.RDP_PASSWORD }}" | sudo chpasswd
+          echo "Neotenet:${PASS}" | sudo chpasswd
           echo "Neotenet ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/neotenet >/dev/null
 
           sudo mkdir -p /home/Neotenet/workspace/xfce-auto /home/Neotenet/.config/autostart
